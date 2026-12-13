@@ -321,8 +321,13 @@ fn claude_config() -> PathBuf {
 /// trust_dir on the Claude config; a failure is logged, never fatal.
 fn trust_cwd(thread: &str, cwd: &Path) {
     // ponytail: trust only holds per git root (parent dirs do not cover a worktree), so trust cwd.
-    if let Err(e) = trust_dir(&claude_config(), cwd) {
-        crate::store::log(thread, &format!("trust {}: skipped ({e})", cwd.display()));
+    // The threads dir is passed as --add-dir and is no git repo: claude walks up from it to any
+    // trusted parent, so one entry for ~/.brigd/threads covers every thread dir.
+    let threads = thread_dir(thread).parent().map(Path::to_path_buf);
+    for d in [Some(cwd.to_path_buf()), threads].into_iter().flatten() {
+        if let Err(e) = trust_dir(&claude_config(), &d) {
+            crate::store::log(thread, &format!("trust {}: skipped ({e})", d.display()));
+        }
     }
 }
 
